@@ -23,7 +23,8 @@ using grades from a person. An evaluation is only as good as its graders.
 ## Try it
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate        # Windows Command Prompt: .venv\Scripts\activate
 pip install -e ".[api,dev]"
 agent-diag demo
 agent-diag report help-desk
@@ -34,12 +35,12 @@ about any real one.
 
 ## Use a real model
 
-Put the name of a model you run locally in `examples/help-desk/agent-local.json`. Any server with an
-OpenAI-style `/v1/chat/completions` endpoint works, including Ollama and llama.cpp. The help desk
-needs a model that supports tool calls. The museum guide doesn't.
+Name a model you run locally with `--model`. Any server with an OpenAI-style `/v1/chat/completions`
+endpoint works, including Ollama and llama.cpp. The example files point to Ollama's default address.
+The help desk needs a model that supports tool calls. The museum guide doesn't.
 
 ```bash
-agent-diag --db real.db gate examples/help-desk/agent-local.json examples/help-desk/suite.json --promote
+agent-diag --db real.db gate examples/help-desk/agent-local.json examples/help-desk/suite.json --model MODEL --promote
 ```
 
 Exit codes: 0 promote, 1 block, 2 hold, 3 error. CI can use them directly.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `run` and `gate` take `--model`, so you don't have to edit the example files.
+- Tested on Windows and on Python 3.14.
+
 ## 0.2.0
 
 First public version, built from a private 0.1 prototype.

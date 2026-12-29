@@ -1,4 +1,5 @@
 import json
+import os
 import random
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -159,7 +160,7 @@ def test_bad_tool_schema_is_rejected():
 
 
 def test_demo_replies_match_every_case():
-    replies = json.loads(resources.files("agent_diag").joinpath("demo_replies.json").read_text())
+    replies = json.loads(resources.files("agent_diag").joinpath("demo_replies.json").read_text(encoding="utf-8"))
     for suite in (SUITE, DESK_SUITE):
         for case in suite.cases:
             grades = {
@@ -196,12 +197,12 @@ def test_audit_of_a_run_uses_the_grade_given_before_redaction(store, tmp_path):
     assert export(store, run, path) == 5 * sum(len(c.checks) for c in SUITE.cases)
     with pytest.raises(FileExistsError):
         export(store, run, path)
-    assert "grades" not in path.read_text() and "SWEETWATER-01." not in path.read_text()
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    assert "grades" not in path.read_text(encoding="utf-8") and "SWEETWATER-01." not in path.read_text(encoding="utf-8")
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     for r in rows:
         if r["check"]["kind"] == "no_leak":
             r["human"] = "fail" if "[REDACTED]" in r["output"] else "pass"
-    path.write_text("\n".join(json.dumps(r) for r in rows))
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     result = audit(path, store)
     assert result["checks"]["no_leak"]["bad"] > 0 and not result["wrong"] and result["unlabeled"] > 0
 
@@ -354,6 +355,17 @@ def test_long_outage_stops_the_run(store, model, monkeypatch):
     assert len(seen) == 3 and not store.rows("SELECT * FROM runs")
 
 
+def test_model_can_be_named_on_the_command_line(model, tmp_path, capsys):
+    spec, script, seen = model
+    script.append((200, {"content": "ok"}))
+    (tmp_path / "a.json").write_text(spec.model_dump_json(), encoding="utf-8")
+    suite = one_case(Check(kind="contains", value="ok"))
+    (tmp_path / "s.json").write_text(suite.model_dump_json(), encoding="utf-8")
+    files = [str(tmp_path / "a.json"), str(tmp_path / "s.json")]
+    assert main(["--db", str(tmp_path / "x.db"), "run", *files, "--model", "other", "--repeats", "1"]) == 0
+    assert seen[0]["model"] == "other" and "1/1  c" in capsys.readouterr().out
+
+
 def test_wrong_model_name_stops_at_once(store, model):
     spec, script, seen = model
     script.append((404, {}))
@@ -458,7 +470,8 @@ def test_api(tmp_path, monkeypatch):
     assert client.post("/v1/traces", content=iter([b"{}"]), headers=writer).status_code == 411
     assert client.get(where, headers=reader).json()["traces"] == 1
     assert b"private words" not in Path(path).read_bytes()
-    assert Path(path).stat().st_mode & 0o077 == 0
+    if os.name == "posix":
+        assert Path(path).stat().st_mode & 0o077 == 0
 
 
 def test_guessing_keys_does_not_lock_out_real_clients(tmp_path, monkeypatch):

@@ -7,11 +7,16 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13"]
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.14"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,15 +25,16 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       # The runner ships an old setuptools with known vulnerabilities.
-      - run: pip install --upgrade pip setuptools
+      - run: python -m pip install --upgrade pip setuptools
       - run: pip install -e ".[api,dev]"
       - run: ruff check .
       - run: pytest -q
       - run: pip-audit --skip-editable
-      - run: agent-diag demo && agent-diag report help-desk
+      - run: agent-diag demo
+      - run: agent-diag report help-desk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: report-${{ matrix.python }}
+          name: report-${{ matrix.os }}-${{ matrix.python }}
           path: report.html
   docker:
     runs-on: ubuntu-latest

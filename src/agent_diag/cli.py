@@ -100,6 +100,7 @@ def parser() -> argparse.ArgumentParser:
         g.add_argument("agent")
         g.add_argument("suite")
         g.add_argument("--repeats", type=int, default=5)
+        g.add_argument("--model", help="use this model instead of the one in the agent file")
         if name == "gate":
             g.add_argument("--promote", action="store_true", help="make it the champion if it passes")
     for name, text in (("drift", "check live behavior"), ("rollback", "return to the last version")):
@@ -137,6 +138,8 @@ def main(argv: list[str] | None = None) -> int:
         with Store(args.db) as store:
             if args.command in ("run", "gate"):
                 spec, suite = load_agent(args.agent), load_suite(args.suite)
+                if args.model:
+                    spec = spec.model_copy(update={"model": args.model})
                 if args.command == "gate":
                     return EXIT[gate(store, spec, suite, args.repeats, args.promote)]
                 print_run(store, evaluate(store, spec, suite, args.repeats))

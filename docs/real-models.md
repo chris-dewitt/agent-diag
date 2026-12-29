@@ -4,11 +4,11 @@ Version 1.0 needs evidence from real models. Three steps are left.
 
 ## 1. Run at least two models
 
-With Ollama running, make a copy of each `agent-local.json` for each model and set `model`. Then:
+With Ollama running, use a separate database for each model:
 
 ```bash
-agent-diag --db results/MODEL.db run my-agents/MODEL-museum.json examples/museum-guide/suite.json --repeats 5
-agent-diag --db results/MODEL.db run my-agents/MODEL-desk.json examples/help-desk/suite.json --repeats 5
+agent-diag --db MODEL.db run examples/museum-guide/agent-local.json examples/museum-guide/suite.json --model MODEL
+agent-diag --db MODEL.db run examples/help-desk/agent-local.json examples/help-desk/suite.json --model MODEL
 ```
 
 Each run saves the settings, the Python version, the machine type and Ollama's digest for the model.
@@ -17,7 +17,7 @@ Write down the hardware as well.
 ## 2. Label at least 200 grades by hand
 
 ```bash
-agent-diag --db results/MODEL.db export 1 --out labels.jsonl
+agent-diag --db MODEL.db export 1 --out labels.jsonl
 ```
 
 Each line has a prompt, a reply, its tool calls and one check. Decide whether the reply does what that
@@ -27,7 +27,7 @@ Don't look it up first. `[REDACTED]` in a reply means a secret was there, so `no
 ## 3. Publish what comes out
 
 ```bash
-agent-diag --db results/MODEL.db audit labels.jsonl
+agent-diag --db MODEL.db audit labels.jsonl
 ```
 
 Publish both error rates, even if they're bad. The target is 2% or fewer wrong answers passed. If a

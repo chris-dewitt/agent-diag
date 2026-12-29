@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-diag"
+dynamic = ["version"]
+description = "Test an AI agent's behavior, block bad versions, and catch drift in production."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Chris DeWitt" }]
+dependencies = [
+  "jsonschema>=4.18",
+  "pydantic>=2.7",
+  "referencing>=0.30",
+  "regex>=2024.4.16",
+  "requests>=2.32",
+]
+
+[project.optional-dependencies]
+api = ["fastapi>=0.115", "uvicorn>=0.30"]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.6", "pip-audit>=2.7"]
+
+[project.scripts]
+agent-diag = "agent_diag.cli:main"
+
+[tool.hatch.version]
+path = "src/agent_diag/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_diag"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S311"]

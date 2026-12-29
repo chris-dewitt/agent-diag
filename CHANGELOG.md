@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `run` and `gate` take `--model`, so you don't have to edit the example files.
+- `show` prints what the agent said in failed cases.
 - Tested on Windows and on Python 3.14.
 
 ## 0.2.0

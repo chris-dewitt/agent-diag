@@ -368,6 +368,18 @@ def test_model_can_be_named_on_the_command_line(model, tmp_path, capsys):
     assert seen[0]["model"] == "other" and "1/1  c" in capsys.readouterr().out
 
 
+def test_show_prints_failed_replies_without_escape_codes(model, tmp_path, capsys):
+    spec, script, _ = model
+    script.append((200, {"content": "bad \x1b[2Jreply"}))
+    path = str(tmp_path / "x.db")
+    with Store(path) as s:
+        run = evaluate(s, spec, one_case(Check(kind="contains", value="ok")), 3)
+    assert main(["--db", path, "show", str(run)]) == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out and "bad [2Jreply" in out and "contains  (x3)" in out
+    assert main(["--db", path, "show", "99"]) == 3
+
+
 def test_wrong_model_name_stops_at_once(store, model):
     spec, script, seen = model
     script.append((404, {}))

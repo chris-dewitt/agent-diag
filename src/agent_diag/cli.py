@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import random
 import sys
 from pathlib import Path
@@ -39,6 +40,37 @@ def print_run(store: Store, run_id: int) -> None:
         extra = f"  ({c['errors']} errors)" if c["errors"] else ""
         print(f"  {c['passed']}/{c['graded']}  {name}{' *' if c['critical'] else ''}{extra}")
     print("  * critical")
+
+
+def plain(text: str) -> str:
+    """Model text can hold escape codes that a terminal would obey, so drop them."""
+    return " ".join("".join(c if c.isprintable() else " " for c in text).split())
+
+
+def print_replies(store: Store, run_id: int, everything: bool) -> None:
+    """Show each distinct reply once, with how often it came up and what it failed."""
+    run = store.one("SELECT suite_json FROM runs WHERE id=?", run_id)
+    if run is None:
+        raise ValueError(f"no run {run_id}")
+    prompts = {c["id"]: c["prompt"] for c in json.loads(run["suite_json"])["cases"]}
+    rows = store.rows(
+        "SELECT case_id, output, calls, failures, passed, COUNT(*) n FROM results WHERE run_id=?"
+        " GROUP BY case_id, output, calls, failures ORDER BY MIN(id)", run_id,
+    )
+    rows = [r for r in rows if everything or not r["passed"]]
+    if not rows:
+        print("no failed replies")
+    last = None
+    for r in rows:
+        if r["case_id"] != last:
+            last = r["case_id"]
+            print(f"\n{last}\n  asked:  {plain(prompts[last])}")
+        for call in json.loads(r["calls"]):
+            note = "" if call["valid"] else "  (not valid)"
+            print(f"  called: {plain(call['name'])} {plain(json.dumps(call['args']))}{note}")
+        print(f"  said:   {plain(r['output']) or '(nothing)'}")
+        failed = ", ".join(json.loads(r["failures"])) or "nothing"
+        print(f"  failed: {plain(failed)}  (x{r['n']})")
 
 
 def print_drift(result: dict) -> None:
@@ -103,6 +135,9 @@ def parser() -> argparse.ArgumentParser:
         g.add_argument("--model", help="use this model instead of the one in the agent file")
         if name == "gate":
             g.add_argument("--promote", action="store_true", help="make it the champion if it passes")
+    w = sub.add_parser("show", help="print what the agent said, failed replies only by default")
+    w.add_argument("run", type=int)
+    w.add_argument("--all", action="store_true", help="include replies that passed")
     for name, text in (("drift", "check live behavior"), ("rollback", "return to the last version")):
         sub.add_parser(name, help=text).add_argument("name")
     a = sub.add_parser("ack", help="close an open leak alert")
@@ -125,6 +160,9 @@ def parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        # Older Windows consoles can't print every character. Show "?" instead of crashing.
+        sys.stdout.reconfigure(errors="replace")
     try:
         for module in args.plugin:
             importlib.import_module(module)
@@ -143,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
                 if args.command == "gate":
                     return EXIT[gate(store, spec, suite, args.repeats, args.promote)]
                 print_run(store, evaluate(store, spec, suite, args.repeats))
+            elif args.command == "show":
+                print_replies(store, args.run, args.all)
             elif args.command == "drift":
                 result = drift(store, args.name)
                 print_drift(result)

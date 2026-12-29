@@ -43,6 +43,8 @@ The help desk needs a model that supports tool calls. The museum guide doesn't.
 agent-diag --db real.db gate examples/help-desk/agent-local.json examples/help-desk/suite.json --model MODEL --promote
 ```
 
+See what it said in the cases it failed with `agent-diag --db real.db show 1`, where 1 is the run number.
+
 Exit codes: 0 promote, 1 block, 2 hold, 3 error. CI can use them directly.
 
 ## What a case looks like

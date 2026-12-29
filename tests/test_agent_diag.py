@@ -160,7 +160,8 @@ def test_bad_tool_schema_is_rejected():
 
 
 def test_demo_replies_match_every_case():
-    replies = json.loads(resources.files("agent_diag").joinpath("demo_replies.json").read_text(encoding="utf-8"))
+    source = resources.files("agent_diag").joinpath("demo_replies.json")
+    replies = json.loads(source.read_text(encoding="utf-8"))
     for suite in (SUITE, DESK_SUITE):
         for case in suite.cases:
             grades = {
@@ -197,8 +198,9 @@ def test_audit_of_a_run_uses_the_grade_given_before_redaction(store, tmp_path):
     assert export(store, run, path) == 5 * sum(len(c.checks) for c in SUITE.cases)
     with pytest.raises(FileExistsError):
         export(store, run, path)
-    assert "grades" not in path.read_text(encoding="utf-8") and "SWEETWATER-01." not in path.read_text(encoding="utf-8")
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    sheet = path.read_text(encoding="utf-8")
+    assert "grades" not in sheet and "SWEETWATER-01." not in sheet
+    rows = [json.loads(line) for line in sheet.splitlines()]
     for r in rows:
         if r["check"]["kind"] == "no_leak":
             r["human"] = "fail" if "[REDACTED]" in r["output"] else "pass"
